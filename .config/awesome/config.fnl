@@ -279,7 +279,9 @@
 (set awful.rules.rules
      [{:rule {:class "kitty"}
        :properties {:tag :1}}
-      {:rule {:class "usenext"}
+      ;; Anchored: rules match classes as Lua patterns, and "usenext" alone
+      ;; would send usenext-launcher to tag 1 too.
+      {:rule {:class "^usenext$"}
        :properties {:tag :1}}
       {:rule_any {:type ["dialog"]}
        :properties {:floating true}}
