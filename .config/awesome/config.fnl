@@ -7,6 +7,8 @@
 (local dpi (. (require :beautiful.xresources) :apply_dpi))
 (local beautiful (require :beautiful))
 (local naughty (require :naughty))
+;; usenext serves desktop notifications; naughty lets the name go so it can.
+(dbus.release_name :session :org.freedesktop.Notifications)
 
 (fn hostname []
   (let [f (io.popen "/bin/hostname")
@@ -14,6 +16,88 @@
         host (string.gsub host "\n$" "")]
     (f:close)
     host))
+
+;; The binary the running usenext was started from, else usenext on the PATH.
+(fn usenext-bin []
+  (let [f (io.popen "readlink /proc/$(pgrep -xo usenext)/exe 2>/dev/null")
+        running (string.gsub (or (f:read "*a") "") "\n$" "")]
+    (f:close)
+    (if (not= running "") running :usenext)))
+
+;; usenext's window, by its class or title.
+(fn usenext-client []
+  (accumulate [found nil _ c (ipairs (client.get))]
+    (or found
+        (and (or (= (string.lower (or c.class "")) :usenext)
+                 (= c.name :usenext))
+             c))))
+
+;; Sends what's highlighted (or with :--screenshot, a part of the screen) to
+;; usenext and goes to it there, as awesome won't switch tags for it; says
+;; why when it can't.
+(fn usenext-send [extra]
+  (let [c client.focus
+        bin (usenext-bin)
+        argv [bin :send :--from (or (and c c.name) "")]
+        _ (when extra (table.insert argv extra))
+        started (awful.spawn.easy_async
+                  argv
+                  (fn [_ stderr _ code]
+                    (if (= code 0)
+                        (let [u (usenext-client)]
+                          (if u
+                              (u:jump_to)
+                              (naughty.notify {:title "usenext send"
+                                               :text "Sent, but there's no usenext window to go to."})))
+                        (naughty.notify {:title "usenext send"
+                                         :text (if (= stderr "")
+                                                   (.. bin " exited " code)
+                                                   stderr)}))))]
+    ;; A command that can't start gives back why, and never calls back.
+    (when (= (type started) :string)
+      (naughty.notify {:title "usenext send"
+                       :text (.. "Couldn't run " bin ": " started)}))))
+
+;; usenext record, which starts a recording or stops the one going. Once
+;; stopped, usenext asks which thread it's for or where to save it, and
+;; awesome goes to it; says why when it can't.
+(fn usenext-record []
+  (let [c client.focus
+        bin (usenext-bin)
+        started (awful.spawn.easy_async
+                  [bin :record :--send :--from (or (and c c.name) "")]
+                  (fn [stdout stderr _ code]
+                    (if (not= code 0)
+                        (naughty.notify {:title "usenext record"
+                                         :text (if (= stderr "")
+                                                   (.. bin " exited " code)
+                                                   stderr)})
+                        (stdout:find "sent")
+                        (let [u (usenext-client)]
+                          (if u
+                              (u:jump_to)
+                              (naughty.notify {:title "usenext record"
+                                               :text "Sent, but there's no usenext window to go to."}))))))]
+    ;; A command that can't start gives back why, and never calls back.
+    (when (= (type started) :string)
+      (naughty.notify {:title "usenext record"
+                       :text (.. "Couldn't run " bin ": " started)}))))
+
+;; usenext's launcher, over whatever's focused, so what's launched opens on
+;; this tag; says why when it can't.
+(fn usenext-launch []
+  (let [bin (usenext-bin)
+        started (awful.spawn.easy_async
+                  [bin :launch]
+                  (fn [_ stderr _ code]
+                    (when (not= code 0)
+                      (naughty.notify {:title "usenext launch"
+                                       :text (if (= stderr "")
+                                                 (.. bin " exited " code)
+                                                 stderr)}))))]
+    (when (= (type started) :string)
+      (naughty.notify {:title "usenext launch"
+                       :text (.. "Couldn't run " bin ": " started)}))))
 
 ;; Set up error handling
 (when awesome.startup_errors
@@ -111,9 +195,22 @@
                {:description "select previous"
                 :group :layout})
     (awful.key [modkey] :d
-               (fn []
-                 (awful.spawn "rofi -show run"))
-               {:description "run rofi"
+               #(usenext-launch)
+               {:description "launch an app with usenext"
+                :group :launcher})
+    (awful.key [modkey :Shift] :u
+               #(usenext-send)
+               {:description "send highlighted text to usenext"
+                :group :launcher})
+    ;; On release: the region picker can't grab the mouse while the key's held.
+    (awful.key [modkey :Shift] :s nil
+               #(usenext-send :--screenshot)
+               {:description "screenshot, to a thread or a folder"
+                :group :launcher})
+    ;; On release too, and again to stop.
+    (awful.key [modkey] :r nil
+               #(usenext-record)
+               {:description "record the screen, to a thread or Videos"
                 :group :launcher})))
 
 ;; Application state based keys, e.g. toggle fullscreen, floating, kill
@@ -182,6 +279,8 @@
 (set awful.rules.rules
      [{:rule {:class "kitty"}
        :properties {:tag :1}}
+      {:rule {:class "usenext"}
+       :properties {:tag :1}}
       {:rule_any {:type ["dialog"]}
        :properties {:floating true}}
       {:rule {:class :Slack}
@@ -200,7 +299,13 @@
                     :screen awful.screen.preferred}
        :rule {}}
       {:properties {:titlebars_enabled false}
-       :rule_any {:type [:normal :dialog]}}])
+       :rule_any {:type [:normal :dialog]}}
+      ;; Last, so its placement wins over the default's.
+      {:rule {:class "usenext%-launcher"}
+       :properties {:floating true
+                    :ontop true
+                    :skip_taskbar true
+                    :placement awful.placement.centered}}])
 
 (client.connect_signal :manage
                        (fn [c]
@@ -234,7 +339,7 @@
 (set naughty.config.defaults.bg "#1e1e2e")
 (set naughty.config.defaults.fg "#CDD6f4")
 
-(set naughty.config.padding (dpi 38))
+(set naughty.config.padding (dpi 8))
 (set naughty.config.spacing (dpi 8))
 
 ;; Auto start applications
@@ -257,8 +362,7 @@
 
 (when (not (restart?))
   (do
-    (awful.spawn "/home/markwoodhall/.local/bin/lebardock")
-    (awful.spawn terminal)
+    (awful.spawn "/home/markwoodhall/src/mark/usenext/target/release/usenext")
     (awful.spawn "slack")
     (awful.spawn "xscreensaver")
     (awful.spawn "thunderbird")
