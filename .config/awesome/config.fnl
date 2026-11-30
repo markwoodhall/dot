@@ -133,7 +133,11 @@
 ;; Wallpaper
 (fn set-wallpaper [s]
   (when beautiful.wallpaper
-    (var wallpaper "/home/markwoodhall/src/mark/dot/wallpaper.png")
+    ;; usenext's theme wallpaper when it has made one, else my own.
+    (local themed (.. (os.getenv "HOME") "/.local/state/usenext/wallpaper.png"))
+    (var wallpaper (if (gears.filesystem.file_readable themed)
+                       themed
+                       "/home/markwoodhall/src/mark/dot/wallpaper.png"))
     (when (= (type wallpaper) :function) (set wallpaper (wallpaper s)))
     (gears.wallpaper.maximized wallpaper s true)))
 
