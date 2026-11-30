@@ -366,6 +366,5 @@
   (do
     (awful.spawn "/home/markwoodhall/src/mark/usenext/target/release/usenext")
     (awful.spawn "slack")
-    (awful.spawn "xscreensaver")
     (awful.spawn "thunderbird")
     (awful.spawn "google-chrome-stable")))

@@ -26,12 +26,16 @@ if [ -d /etc/X11/xinit/xinitrc.d ] ; then
  done
  unset f
 fi
-exec awesome
-eval $(/usr/bin/gnome-keyring-daemon --start --components=pgpg,kcs11,secrets,ssh)
+# Lock with xsecurelock: dim after 5 minutes idle, lock 5 seconds later, and
+# lock before suspending (closing the lid) or when logind is asked to.
+xset s 300 5
+xss-lock -n /usr/lib/xsecurelock/dimmer -l -- xsecurelock &
+eval $(/usr/bin/gnome-keyring-daemon --start --components=pkcs11,secrets,ssh)
 
 export GNOME_KEYRING_CONTROL GNOME_KEYRING_PID GPG_AGENT_INFO SSH_AUTH_SOCK
 
 source /etc/X11/xinit/xinitrc.d/50-systemd-user.sh
+exec awesome
 #+end_src
 
 * Readline
@@ -128,12 +132,7 @@ export NODE_ENV="development"
 #   systemctl --user enable --now ssh-agent.socket
 [ -n "${XDG_RUNTIME_DIR:-}" ] && export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/ssh-agent.socket"
 
-export FZF_DEFAULT_OPTS=" \
---color=bg+:#1e1e2e,bg:#1e1e2e,spinner:#f5e0dc,hl:#f38ba8 \
---color=fg:#cdd6f4,header:#f38ba8,info:#cba6f7,pointer:#f5e0dc \
---color=marker:#b4befe,fg+:#89b4fa,prompt:#cba6f7,hl+:#f38ba8 \
---color=selected-bg:#45475a \
---multi"
+export FZF_DEFAULT_OPTS="--color=16,fg:-1,bg:-1 --multi"
 #+end_src
 
 *** Pyenv
@@ -210,7 +209,6 @@ fi
 ** Config
 
 #+begin_src tmux :tangle ~/.tmux.conf
-set -g default-terminal "tmux-direct"
 set -g base-index 1
 set -g pane-base-index 1
 set -g set-titles on
@@ -227,6 +225,7 @@ bind l select-pane -R
 bind H split-window -h
 bind V split-window -v
 bind r source-file ~/.tmux.conf
+source-file -q ~/.local/state/usenext/tmux.conf
 
 bind -T copy-mode-vi y send-keys -X copy-pipe 'xclip -in -selection clipboard'
 
@@ -234,15 +233,6 @@ set-option -g focus-events on
 set-option -g automatic-rename off
 set-option -g default-terminal "screen-256color"
 
-set -g status-position top
-
-set -g @plugin 'tmux-plugins/tpm'
-set -g @plugin 'catppuccin/tmux#v0.3.0'
-set -g @catppuccin_flavor 'macchiato' # latte,frappe, macchiato or mocha
-set -g @catppuccin_window_default_text "#W" # use "#W" for application instead of directory
-set -g @catppuccin_window_current_text "#W" # use "#W" for application instead of directory
-
-run '~/.tmux/plugins/tpm/tpm'
 #+end_src
 
 * Picom
@@ -269,6 +259,10 @@ fade-in-step = 0.03;
 # Opacity change between steps while fading out. (0.01 - 1.0, defaults to 0.03)
 # fade-out-step = 0.03
 fade-out-step = 0.03;
+
+# xsecurelock's windows go at once, so its backup cover doesn't fade out
+# over the desktop after unlocking.
+fade-exclude = [ "class_g = 'xsecurelock'" ];
 inactive-opacity = 0.98;
 
 # Opacity of window titlebars and borders. (0.1 - 1.0, disabled by default)
@@ -582,10 +576,7 @@ Programming Languages and associated tools
 [safe]
     directory = /opt/flutter
 [core]
-    pager = delta
     excludesfile = ~/.gitignore
-[interactive]
-    diffFilter = delta --color-only
 [delta]
     navigate = true    # use n and N to move between diff sections
     light = false      # set to true if you're in a terminal w/ a light background color (e.g. the default macOS terminal)
