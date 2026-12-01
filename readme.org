@@ -263,7 +263,7 @@ set-option -g default-terminal "screen-256color"
 
 #+begin_src bash :tangle ~/.config/picom/picom.conf :mkdirp yes
 corner-radius = 8.6;
-shadow = true;
+shadow = false;
 shadow-radius = 14;
 shadow-offset-x = -6;
 shadow-offset-y = -6;
@@ -365,8 +365,8 @@ log-level = "warn";
 #   ];
 wintypes:
 {
-  tooltip = { fade = true; shadow = true; opacity = 0.75; focus = true; full-shadow = false; };
-  dock = { shadow = true; opacity = 1; focus = false; full-shadow = false; }
+  tooltip = { fade = true; shadow = false; opacity = 0.75; focus = true; full-shadow = false; };
+  dock = { shadow = false; opacity = 1; focus = false; full-shadow = false; }
   dnd = { shadow = false; }
   popup_menu = { opacity = 0.8; }
   dropdown_menu = { opacity = 0.8; }

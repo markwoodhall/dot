@@ -295,8 +295,7 @@
        :properties {:tag :3 :screen 1}}
       {:rule {:class "org.mozilla.Thunderbird"}
        :properties {:tag :5 :screen 1}}
-      {:properties {:border_color "#11111b"
-                    :border_width 1
+      {:properties {:border_width 0
                     :focus awful.client.focus.filter
                     :keys clientkeys
                     :placement (+ awful.placement.no_overlap
@@ -327,7 +326,7 @@
 (set beautiful.font "System-ui 12")
 
 ;; Gaps
-(set beautiful.useless_gap 4)
+(set beautiful.useless_gap 10)
 
 ;; Notifications settings
 (set naughty.config.defaults.ontop true)
