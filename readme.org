@@ -30,7 +30,11 @@ fi
 # lock before suspending (closing the lid) or when logind is asked to. The
 # lock screen shows the wallpaper, usenext's theme one when there is one.
 xset s 300 5
-XSECURELOCK_SAVER=$HOME/.local/bin/saver-wallpaper xss-lock -n /usr/lib/xsecurelock/dimmer -l -- xsecurelock &
+# Never power the screens off: locked or not, they stay on. xsecurelock
+# powers them off itself after 10 minutes locked unless told not to, and a
+# monitor that sleeps drops off, so with the lid shut logind suspends.
+xset -dpms
+XSECURELOCK_BLANK_TIMEOUT=-1 XSECURELOCK_SAVER=$HOME/.local/bin/saver-wallpaper xss-lock -n /usr/lib/xsecurelock/dimmer -l -- xsecurelock &
 eval $(/usr/bin/gnome-keyring-daemon --start --components=pkcs11,secrets,ssh)
 
 export GNOME_KEYRING_CONTROL GNOME_KEYRING_PID GPG_AGENT_INFO SSH_AUTH_SOCK
@@ -44,14 +48,18 @@ exec awesome
 An xsecurelock saver that shows the wallpaper behind the lock: usenext's
 theme wallpaper when it has made one, else mine. xsecurelock runs one per
 monitor, each with its window in =XSCREENSAVER_WINDOW=, and stops it on
-unlock; the image fills the window, cropped to its shape.
+unlock; the image fills the window, cropped to its shape. mpv draws into the
+window by its ID, as xsecurelock's own saver_mpv does: ImageMagick's display
+looks for it under the root and can't find it, since under a compositor it's
+in the overlay.
 
-#+begin_src bash :tangle ~/.local/bin/saver-wallpaper :shebang #!/bin/sh
+#+begin_src bash :tangle ~/.local/bin/saver-wallpaper
+#!/bin/sh
 img="$HOME/.local/state/usenext/wallpaper.png"
 [ -r "$img" ] || img="$HOME/src/mark/dot/wallpaper.png"
-size=$(xwininfo -id "$XSCREENSAVER_WINDOW" | awk '/Width:/ { w = $2 } /Height:/ { h = $2 } END { print w "x" h }')
-display -window "$XSCREENSAVER_WINDOW" -resize "$size^" -gravity center -extent "$size" "$img"
-exec sleep 86400
+exec mpv --wid="$XSCREENSAVER_WINDOW" --no-input-terminal --really-quiet \
+  --no-stop-screensaver --no-audio --no-osc --panscan=1.0 \
+  --image-display-duration=inf "$img"
 #+end_src
 
 * Readline
